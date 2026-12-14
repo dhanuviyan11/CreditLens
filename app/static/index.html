@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CreditLens — Corporate Credit Risk & Portfolio Analytics</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">CL</div>
+      <div>
+        <h1>CreditLens</h1>
+        <span class="subtitle">Corporate Credit Underwriting &amp; Portfolio Risk Simulation</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="badge badge-warn">Educational Simulation Only</span>
+      <span id="db-status" class="badge badge-muted">Checking DB...</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="portfolio">Portfolio Overview</button>
+    <button class="tab-btn" data-tab="underwriting">Borrower Underwriting</button>
+    <button class="tab-btn" data-tab="stress">Stress Testing</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: PORTFOLIO OVERVIEW -->
+    <section id="tab-portfolio" class="tab-panel active">
+      <div class="kpi-grid" id="portfolio-kpis">
+        <div class="card kpi"><span class="kpi-label">Total Committed</span><strong class="kpi-value" id="kpi-committed">—</strong></div>
+        <div class="card kpi"><span class="kpi-label">Total Drawn</span><strong class="kpi-value" id="kpi-drawn">—</strong></div>
+        <div class="card kpi"><span class="kpi-label">Total EAD</span><strong class="kpi-value" id="kpi-ead">—</strong></div>
+        <div class="card kpi"><span class="kpi-label">Active Facilities</span><strong class="kpi-value" id="kpi-facilities">—</strong></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Industry Concentration</h2>
+            <span class="muted-note">Descriptive share of committed exposure</span>
+          </div>
+          <div id="industry-bars" class="bar-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Illustrative Expected Loss (1-Year)</h2>
+            <span class="muted-note">EL = PD &times; LGD &times; EAD (Not IFRS 9)</span>
+          </div>
+          <div class="controls-inline">
+            <label>
+              Illustrative LGD: <strong id="lgd-val">0.45</strong>
+              <input type="range" id="lgd-slider" min="0.05" max="1.00" step="0.05" value="0.45" />
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="use-band-pd" checked />
+              Use illustrative band PD
+            </label>
+          </div>
+          <div id="el-summary" class="el-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Top Borrowers by Exposure</h2>
+          <span class="muted-note">Click a borrower to open Underwriting</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Borrower</th>
+                <th>Currency</th>
+                <th class="num">Committed</th>
+                <th class="num">Drawn</th>
+                <th class="num">EAD</th>
+                <th class="num">Committed Share</th>
+              </tr>
+            </thead>
+            <tbody id="top-borrowers-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BORROWER UNDERWRITING -->
+    <section id="tab-underwriting" class="tab-panel">
+      <div class="card toolbar">
+        <div class="field">
+          <label for="industry-filter">Industry</label>
+          <select id="industry-filter">
+            <option value="">All Industries</option>
+          </select>
+        </div>
+        <div class="field field-grow">
+          <label for="borrower-select">Borrower</label>
+          <select id="borrower-select"></select>
+        </div>
+        <div class="field">
+          <label for="stmt-select">Current Statement</label>
+          <select id="stmt-select"></select>
+        </div>
+        <div class="field">
+          <label for="prior-stmt-select">Prior Statement (YoY)</label>
+          <select id="prior-stmt-select"></select>
+        </div>
+        <div class="field field-action">
+          <button id="run-assessment-btn" class="btn btn-primary">Run Assessment</button>
+        </div>
+      </div>
+
+      <div id="borrower-meta" class="meta-strip"></div>
+
+      <div id="assessment-section" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Credit Scorecard</h2>
+              <span id="score-band-badge" class="badge">—</span>
+            </div>
+            <div class="score-hero">
+              <div>
+                <div class="score-number" id="total-score">—</div>
+                <div class="muted-note" id="assessment-status-line"></div>
+              </div>
+              <div id="component-bars" class="bar-list flex-grow"></div>
+            </div>
+            <div id="assessment-warnings" class="warning-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Explainability &amp; Reason Codes</h2>
+              <span class="muted-note">Deterministic pillar drivers</span>
+            </div>
+            <ul id="reasons-list" class="reasons-list"></ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Computed Financial Metrics (13 Standard Ratios)</h2>
+            <span class="muted-note">Missing inputs are never coerced to zero</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th class="num">Value</th>
+                  <th>Status</th>
+                  <th>Formula</th>
+                  <th>Warnings</th>
+                </tr>
+              </thead>
+              <tbody id="metrics-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Source Statement Line Items</h2>
+          <span class="muted-note" id="stmt-meta-note"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric Code</th>
+                <th>Reported Label</th>
+                <th class="num">Amount</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="line-items-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STRESS TESTING -->
+    <section id="tab-stress" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Scenario Configuration</h2>
+            <span class="muted-note">Baseline statement is never mutated</span>
+          </div>
+          <div id="stress-no-assessment" class="notice">
+            Run or select a borrower assessment in <strong>Borrower Underwriting</strong> first to enable stress testing.
+          </div>
+          <div id="stress-controls" class="hidden">
+            <p class="muted-note" id="stress-target-label"></p>
+            <div class="slider-group">
+              <label>Revenue Shock: <strong id="rev-shock-val">-20%</strong>
+                <input type="range" id="rev-shock" min="-80" max="50" step="5" value="-20" />
+              </label>
+              <label>Operating Cost Shock: <strong id="cost-shock-val">+5%</strong>
+                <input type="range" id="cost-shock" min="-30" max="100" step="5" value="5" />
+              </label>
+              <label>Interest Rate Shock: <strong id="rate-shock-val">+250 bps</strong>
+                <input type="range" id="rate-shock" min="-300" max="1000" step="50" value="250" />
+              </label>
+              <label>Receivables Collection Delay: <strong id="wc-shock-val">15 days</strong>
+                <input type="range" id="wc-shock" min="0" max="120" step="5" value="15" />
+              </label>
+            </div>
+            <button id="run-stress-btn" class="btn btn-primary">Run Stress Scenario</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Baseline vs. Stressed Scorecard</h2>
+            <span class="muted-note">Live impact summary</span>
+          </div>
+          <div id="stress-score-compare" class="compare-grid">
+            <div class="compare-box">
+              <span class="kpi-label">Baseline Score</span>
+              <strong class="kpi-value" id="st-base-score">—</strong>
+              <span id="st-base-band" class="badge badge-muted">—</span>
+            </div>
+            <div class="compare-box">
+              <span class="kpi-label">Stressed Score</span>
+              <strong class="kpi-value" id="st-new-score">—</strong>
+              <span id="st-new-band" class="badge badge-muted">—</span>
+            </div>
+          </div>
+          <div id="stress-warnings" class="warning-list"></div>
+        </div>
+      </div>
+
+      <div class="card" id="stress-metrics-card">
+        <div class="card-header">
+          <h2>Metric Impact Comparison</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th class="num">Baseline</th>
+                <th class="num">Stressed</th>
+                <th>Unit</th>
+                <th>Stressed Status</th>
+              </tr>
+            </thead>
+            <tbody id="stress-metrics-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
+
